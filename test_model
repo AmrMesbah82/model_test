@@ -1,0 +1,538 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'modelEmployee.dart';
+
+class SingleValueTrackingModel<T> {
+  List<T> values;
+  List<Timestamp> timestamps;
+
+  SingleValueTrackingModel({required this.values, required this.timestamps});
+
+  static const String VALUES = 'values';
+  static const String TIMESTAMPS = 'timestamps';
+
+  // Get the current (latest) value
+  T? get currentValue => values.isNotEmpty ? values.last : null;
+
+  // Get the current (latest) timestamp
+  Timestamp? get currentTimestamp => timestamps.isNotEmpty ? timestamps.last : null;
+
+  // Add a new value with timestamp
+  void addValue(T value, [Timestamp? timestamp]) {
+    values.add(value);
+    timestamps.add(timestamp ?? Timestamp.now());
+  }
+
+  // Update the current value (replaces the last entry)
+  void updateCurrentValue(T value, [Timestamp? timestamp]) {
+    if (values.isNotEmpty) {
+      values.last = value;
+      timestamps.last = timestamp ?? Timestamp.now();
+    } else {
+      addValue(value, timestamp);
+    }
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      VALUES: values,
+      TIMESTAMPS: timestamps,
+    };
+  }
+
+  factory SingleValueTrackingModel.fromMap(Map<String, dynamic> map) {
+    return SingleValueTrackingModel<T>(
+      values: List<T>.from(map[VALUES] ?? []),
+      timestamps: List<Timestamp>.from(map[TIMESTAMPS] ?? []),
+    );
+  }
+
+  // Create empty tracking model
+  factory SingleValueTrackingModel.empty() {
+    return SingleValueTrackingModel<T>(values: [], timestamps: []);
+  }
+}
+
+class CreateServicesModel {
+  // Static tracking models for all fields
+  static SingleValueTrackingModel<String> id = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> state = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> status = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> parentServiceId = SingleValueTrackingModel.empty();
+  
+  // Requester basic info
+  static SingleValueTrackingModel<String> firstNameRequester = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> lastNameRequester = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> departmentRequester = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> jobTitleRequester = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> emailRequester = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> phoneRequester = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> genderRequester = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> assignedProviderEmail = SingleValueTrackingModel.empty();
+
+  // Arabic requester info
+  static SingleValueTrackingModel<String> firstNameRequesterArabic = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> lastNameRequesterArabic = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> jobTitleRequesterArabic = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> departmentRequesterArabic = SingleValueTrackingModel.empty();
+
+  // Service details
+  static SingleValueTrackingModel<String> serviceNameEnglish = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> serviceNameArabic = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> serviceDescriptionEnglish = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> serviceDescriptionArabic = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> durationOfServices = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> selectedDurationUnit = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> imageUrl = SingleValueTrackingModel.empty();
+
+  // Complex objects
+  static SingleValueTrackingModel<List<EmployeeEntityModel>> providerServices = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<List<String>> selectDepartment = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<List<EmployeeEntityModel>> approvalCycle = SingleValueTrackingModel.empty();
+
+  // Boolean fields
+  static SingleValueTrackingModel<bool> limitAvailability = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<bool> requireApproval = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<bool> notifyRequesterChecked = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<bool> notifyProviderChecked = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<bool> notifyManagerChecked = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<bool> notifyRequesterSwitch0 = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<bool> notifyManagerSwitch1 = SingleValueTrackingModel.empty();
+
+  // SLA fields
+  static SingleValueTrackingModel<String> slaOneControllerEnglish = SingleValueTrackingModel.empty();
+  static SingleValueTrackingModel<String> slaTwoControllerEnglish = SingleValueTrackingModel.empty();
+
+  // Helper methods for parsing different data formats
+  static String? _extractStringValue(dynamic value) {
+    if (value == null) return null;
+    if (value is String) return value;
+    if (value is Map<String, dynamic>) {
+      return value['value']?.toString();
+    }
+    return value.toString();
+  }
+
+  static bool? _extractBoolValue(dynamic value) {
+    if (value == null) return null;
+    if (value is bool) return value;
+    if (value is Map<String, dynamic>) {
+      final extractedValue = value['value'];
+      if (extractedValue is bool) return extractedValue;
+      if (extractedValue is String) {
+        return extractedValue.toLowerCase() == 'true';
+      }
+    }
+    if (value is String) {
+      return value.toLowerCase() == 'true';
+    }
+    return null;
+  }
+
+  static Timestamp? _extractTimestamp(dynamic value) {
+    if (value == null) return null;
+    if (value is Timestamp) return value;
+    if (value is Map<String, dynamic>) {
+      final timestampValue = value['timestamp'];
+      if (timestampValue is Timestamp) return timestampValue;
+    }
+    return null;
+  }
+
+  static List<String>? _extractStringList(dynamic value) {
+    if (value == null) return null;
+    if (value is List) {
+      return value.map((e) => e.toString()).toList();
+    }
+    if (value is Map<String, dynamic> && value['value'] is List) {
+      final list = value['value'] as List;
+      return list.map((e) => e.toString()).toList();
+    }
+    return null;
+  }
+
+  static List<EmployeeEntityModel>? _extractEmployeeList(dynamic value) {
+    if (value == null) return null;
+
+    List<dynamic>? rawList;
+    if (value is List) {
+      rawList = value;
+    } else if (value is Map<String, dynamic> && value['value'] is List) {
+      rawList = value['value'] as List;
+    }
+
+    if (rawList != null) {
+      return rawList
+          .map((e) {
+        if (e is Map<String, dynamic>) {
+          return EmployeeEntityModel.fromJson(e);
+        } else if (e is Map) {
+          return EmployeeEntityModel.fromJson(Map<String, dynamic>.from(e));
+        } else {
+          print("❌ Invalid employee item: $e");
+          return null;
+        }
+      })
+          .whereType<EmployeeEntityModel>()
+          .toList();
+    }
+
+    return <EmployeeEntityModel>[];
+  }
+
+  // Convert tracking model to legacy format for backward compatibility
+  static Map<String, dynamic> _trackingToLegacyFormat<T>(SingleValueTrackingModel<T> tracking) {
+    return {
+      'value': tracking.currentValue,
+      'timestamp': tracking.currentTimestamp,
+    };
+  }
+
+  // Static method to convert current state to JSON
+  static Map<String, dynamic> toJson() {
+    return {
+      'state': state.currentValue,
+      'parentServiceId': parentServiceId.currentValue,
+      'status': status.currentValue,
+      'firstNameRequester': firstNameRequester.currentValue,
+      'lastNameRequester': lastNameRequester.currentValue,
+      'departmentRequester': departmentRequester.currentValue,
+      'jobTitleRequester': jobTitleRequester.currentValue,
+      'emailRequester': emailRequester.currentValue,
+      'phoneRequester': phoneRequester.currentValue,
+      'genderRequester': genderRequester.currentValue,
+      'assignedProviderEmail': assignedProviderEmail.currentValue,
+      'imageUrl': imageUrl.currentValue,
+      'firstNameRequesterArabic': firstNameRequesterArabic.currentValue,
+      'lastNameRequesterArabic': lastNameRequesterArabic.currentValue,
+      'jobTitleRequesterArabic': jobTitleRequesterArabic.currentValue,
+      'departmentRequesterArabic': departmentRequesterArabic.currentValue,
+      
+      // Service fields with full tracking data
+      'serviceNameEnglish': serviceNameEnglish.toMap(),
+      'serviceNameArabic': serviceNameArabic.toMap(),
+      'serviceDescriptionEnglish': serviceDescriptionEnglish.toMap(),
+      'serviceDescriptionArabic': serviceDescriptionArabic.toMap(),
+      'durationOfServices': durationOfServices.toMap(),
+      'selectedDurationUnit': selectedDurationUnit.toMap(),
+      'providerServices': {
+        'values': providerServices.values.map((list) => list.map((e) => e.toJson()).toList()).toList(),
+        'timestamps': providerServices.timestamps,
+      },
+      'limitAvailability': limitAvailability.toMap(),
+      'requireApproval': requireApproval.toMap(),
+      'selectDepartment': selectDepartment.toMap(),
+      'approvalCycle': {
+        'values': approvalCycle.values.map((list) => list.map((e) => e.toJson()).toList()).toList(),
+        'timestamps': approvalCycle.timestamps,
+      },
+      'slaOneControllerEnglish': slaOneControllerEnglish.toMap(),
+      'slaTwoControllerEnglish': slaTwoControllerEnglish.toMap(),
+      'notifyRequesterChecked': notifyRequesterChecked.toMap(),
+      'notifyProviderChecked': notifyProviderChecked.toMap(),
+      'notifyManagerChecked': notifyManagerChecked.toMap(),
+      'notifyRequesterSwitch0': notifyRequesterSwitch0.toMap(),
+      'notifyManagerSwitch1': notifyManagerSwitch1.toMap(),
+    };
+  }
+
+  // Static method to populate static variables from JSON
+  static void fromJson(Map<String, dynamic> json, [String? docId]) {
+    try {
+      // Handle simple fields - check if they're in new format or old format
+      _setStringField(id, docId ?? json['id']);
+      _setStringField(state, json['state']);
+      _setStringField(status, json['status']);
+      _setStringField(parentServiceId, json['parentServiceId']);
+      
+      // Simple string fields
+      _setStringField(firstNameRequester, json['firstNameRequester']);
+      _setStringField(lastNameRequester, json['lastNameRequester']);
+      _setStringField(departmentRequester, json['departmentRequester']);
+      _setStringField(jobTitleRequester, json['jobTitleRequester']);
+      _setStringField(emailRequester, json['emailRequester']);
+      _setStringField(phoneRequester, json['phoneRequester']);
+      _setStringField(genderRequester, json['genderRequester']);
+      _setStringField(assignedProviderEmail, json['assignedProviderEmail']);
+
+      // Arabic fields
+      _setStringField(firstNameRequesterArabic, json['firstNameRequesterArabic']);
+      _setStringField(lastNameRequesterArabic, json['lastNameRequesterArabic']);
+      _setStringField(jobTitleRequesterArabic, json['jobTitleRequesterArabic']);
+      _setStringField(departmentRequesterArabic, json['departmentRequesterArabic']);
+
+      // Handle imageUrl
+      _setStringField(imageUrl, _extractStringValue(json['imageUrl']));
+
+      // Service details - handle both old and new formats
+      _loadTrackingField(serviceNameEnglish, json['serviceNameEnglish']);
+      _loadTrackingField(serviceNameArabic, json['serviceNameArabic']);
+      _loadTrackingField(serviceDescriptionEnglish, json['serviceDescriptionEnglish']);
+      _loadTrackingField(serviceDescriptionArabic, json['serviceDescriptionArabic']);
+      _loadTrackingField(durationOfServices, json['durationOfServices']);
+      _loadTrackingField(selectedDurationUnit, json['selectedDurationUnit']);
+
+      // Boolean fields
+      _loadBoolTrackingField(limitAvailability, json['limitAvailability']);
+      _loadBoolTrackingField(requireApproval, json['requireApproval']);
+      _loadBoolTrackingField(notifyRequesterChecked, json['notifyRequesterChecked']);
+      _loadBoolTrackingField(notifyProviderChecked, json['notifyProviderChecked']);
+      _loadBoolTrackingField(notifyManagerChecked, json['notifyManagerChecked']);
+      _loadBoolTrackingField(notifyRequesterSwitch0, json['notifyRequesterSwitch0']);
+      _loadBoolTrackingField(notifyManagerSwitch1, json['notifyManagerSwitch1']);
+
+      // Complex list fields
+      _loadEmployeeListTrackingField(providerServices, json['providerServices']);
+      _loadStringListTrackingField(selectDepartment, json['selectDepartment']);
+      _loadEmployeeListTrackingField(approvalCycle, json['approvalCycle']);
+
+      // SLA fields
+      _loadTrackingField(slaOneControllerEnglish, json['slaOneControllerEnglish']);
+      _loadTrackingField(slaTwoControllerEnglish, json['slaTwoControllerEnglish']);
+
+    } catch (e, stack) {
+      print("❌ Error parsing model from doc '${docId ?? 'unknown'}': $e");
+      print("📄 JSON: $json");
+      print("🧱 Stacktrace:\n$stack");
+      rethrow;
+    }
+  }
+
+  // Helper method to set simple string fields
+  static void _setStringField(SingleValueTrackingModel<String> field, dynamic value) {
+    if (value != null) {
+      field.addValue(value.toString());
+    }
+  }
+
+  // Helper method to load tracking field from JSON (handles both old and new formats)
+  static void _loadTrackingField(SingleValueTrackingModel<String> field, dynamic jsonData) {
+    if (jsonData == null) return;
+
+    // New format: {values: [...], timestamps: [...]}
+    if (jsonData is Map<String, dynamic> && jsonData.containsKey('values')) {
+      try {
+        field.values = List<String>.from(jsonData['values'] ?? []);
+        field.timestamps = List<Timestamp>.from(jsonData['timestamps'] ?? []);
+      } catch (e) {
+        print("⚠️ Error loading tracking field: $e");
+      }
+    }
+    // Old format: {value: "...", timestamp: Timestamp} or direct string
+    else {
+      final value = _extractStringValue(jsonData);
+      final timestamp = _extractTimestamp(jsonData);
+      if (value != null) {
+        field.addValue(value, timestamp);
+      }
+    }
+  }
+
+  // Helper method for boolean tracking fields
+  static void _loadBoolTrackingField(SingleValueTrackingModel<bool> field, dynamic jsonData) {
+    if (jsonData == null) return;
+
+    // New format
+    if (jsonData is Map<String, dynamic> && jsonData.containsKey('values')) {
+      try {
+        field.values = List<bool>.from(jsonData['values'] ?? []);
+        field.timestamps = List<Timestamp>.from(jsonData['timestamps'] ?? []);
+      } catch (e) {
+        print("⚠️ Error loading bool tracking field: $e");
+      }
+    }
+    // Old format
+    else {
+      final value = _extractBoolValue(jsonData);
+      final timestamp = _extractTimestamp(jsonData);
+      if (value != null) {
+        field.addValue(value, timestamp);
+      }
+    }
+  }
+
+  // Helper method for employee list tracking fields
+  static void _loadEmployeeListTrackingField(SingleValueTrackingModel<List<EmployeeEntityModel>> field, dynamic jsonData) {
+    if (jsonData == null) return;
+
+    // New format
+    if (jsonData is Map<String, dynamic> && jsonData.containsKey('values')) {
+      try {
+        final valuesData = jsonData['values'] as List;
+        field.values = valuesData.map((listData) {
+          return (listData as List).map((empData) => 
+            EmployeeEntityModel.fromJson(Map<String, dynamic>.from(empData))
+          ).toList();
+        }).toList();
+        field.timestamps = List<Timestamp>.from(jsonData['timestamps'] ?? []);
+      } catch (e) {
+        print("⚠️ Error loading employee list tracking field: $e");
+      }
+    }
+    // Old format
+    else {
+      final value = _extractEmployeeList(jsonData);
+      final timestamp = _extractTimestamp(jsonData);
+      if (value != null) {
+        field.addValue(value, timestamp);
+      }
+    }
+  }
+
+  // Helper method for string list tracking fields
+  static void _loadStringListTrackingField(SingleValueTrackingModel<List<String>> field, dynamic jsonData) {
+    if (jsonData == null) return;
+
+    // New format
+    if (jsonData is Map<String, dynamic> && jsonData.containsKey('values')) {
+      try {
+        final valuesData = jsonData['values'] as List;
+        field.values = valuesData.map((listData) => 
+          List<String>.from(listData)
+        ).toList();
+        field.timestamps = List<Timestamp>.from(jsonData['timestamps'] ?? []);
+      } catch (e) {
+        print("⚠️ Error loading string list tracking field: $e");
+      }
+    }
+    // Old format
+    else {
+      final value = _extractStringList(jsonData);
+      final timestamp = _extractTimestamp(jsonData);
+      if (value != null) {
+        field.addValue(value, timestamp);
+      }
+    }
+  }
+
+  // Static method to clear all data
+  static void clear() {
+    id = SingleValueTrackingModel.empty();
+    state = SingleValueTrackingModel.empty();
+    status = SingleValueTrackingModel.empty();
+    parentServiceId = SingleValueTrackingModel.empty();
+    firstNameRequester = SingleValueTrackingModel.empty();
+    lastNameRequester = SingleValueTrackingModel.empty();
+    departmentRequester = SingleValueTrackingModel.empty();
+    jobTitleRequester = SingleValueTrackingModel.empty();
+    emailRequester = SingleValueTrackingModel.empty();
+    phoneRequester = SingleValueTrackingModel.empty();
+    genderRequester = SingleValueTrackingModel.empty();
+    assignedProviderEmail = SingleValueTrackingModel.empty();
+    firstNameRequesterArabic = SingleValueTrackingModel.empty();
+    lastNameRequesterArabic = SingleValueTrackingModel.empty();
+    jobTitleRequesterArabic = SingleValueTrackingModel.empty();
+    departmentRequesterArabic = SingleValueTrackingModel.empty();
+    serviceNameEnglish = SingleValueTrackingModel.empty();
+    serviceNameArabic = SingleValueTrackingModel.empty();
+    serviceDescriptionEnglish = SingleValueTrackingModel.empty();
+    serviceDescriptionArabic = SingleValueTrackingModel.empty();
+    durationOfServices = SingleValueTrackingModel.empty();
+    selectedDurationUnit = SingleValueTrackingModel.empty();
+    imageUrl = SingleValueTrackingModel.empty();
+    providerServices = SingleValueTrackingModel.empty();
+    selectDepartment = SingleValueTrackingModel.empty();
+    approvalCycle = SingleValueTrackingModel.empty();
+    limitAvailability = SingleValueTrackingModel.empty();
+    requireApproval = SingleValueTrackingModel.empty();
+    notifyRequesterChecked = SingleValueTrackingModel.empty();
+    notifyProviderChecked = SingleValueTrackingModel.empty();
+    notifyManagerChecked = SingleValueTrackingModel.empty();
+    notifyRequesterSwitch0 = SingleValueTrackingModel.empty();
+    notifyManagerSwitch1 = SingleValueTrackingModel.empty();
+    slaOneControllerEnglish = SingleValueTrackingModel.empty();
+    slaTwoControllerEnglish = SingleValueTrackingModel.empty();
+  }
+
+  // Static method to check if data exists
+  static bool hasData() {
+    return serviceNameEnglish.currentValue != null || 
+           serviceNameArabic.currentValue != null || 
+           id.currentValue != null;
+  }
+
+  // Static method to update specific fields with automatic timestamp tracking
+  static void updateField(String fieldName, dynamic value) {
+    switch (fieldName) {
+      case 'serviceNameEnglish':
+        serviceNameEnglish.addValue(value);
+        break;
+      case 'serviceNameArabic':
+        serviceNameArabic.addValue(value);
+        break;
+      case 'serviceDescriptionEnglish':
+        serviceDescriptionEnglish.addValue(value);
+        break;
+      case 'serviceDescriptionArabic':
+        serviceDescriptionArabic.addValue(value);
+        break;
+      case 'durationOfServices':
+        durationOfServices.addValue(value);
+        break;
+      case 'selectedDurationUnit':
+        selectedDurationUnit.addValue(value);
+        break;
+      case 'limitAvailability':
+        limitAvailability.addValue(value);
+        break;
+      case 'requireApproval':
+        requireApproval.addValue(value);
+        break;
+      case 'providerServices':
+        if (value is List<EmployeeEntityModel>) {
+          providerServices.addValue(value);
+        }
+        break;
+      case 'selectDepartment':
+        if (value is List<String>) {
+          selectDepartment.addValue(value);
+        }
+        break;
+      case 'approvalCycle':
+        if (value is List<EmployeeEntityModel>) {
+          approvalCycle.addValue(value);
+        }
+        break;
+      default:
+        print('⚠️ Unknown field: $fieldName');
+    }
+  }
+
+  // Get change history for a specific field
+  static List<Map<String, dynamic>> getFieldHistory(String fieldName) {
+    SingleValueTrackingModel? field;
+    
+    switch (fieldName) {
+      case 'serviceNameEnglish':
+        field = serviceNameEnglish;
+        break;
+      case 'serviceNameArabic':
+        field = serviceNameArabic;
+        break;
+      case 'serviceDescriptionEnglish':
+        field = serviceDescriptionEnglish;
+        break;
+      case 'serviceDescriptionArabic':
+        field = serviceDescriptionArabic;
+        break;
+      case 'limitAvailability':
+        field = limitAvailability;
+        break;
+      case 'requireApproval':
+        field = requireApproval;
+        break;
+      // Add more cases as needed
+    }
+
+    if (field == null) return [];
+
+    List<Map<String, dynamic>> history = [];
+    for (int i = 0; i < field.values.length; i++) {
+      history.add({
+        'value': field.values[i],
+        'timestamp': field.timestamps[i],
+        'changeIndex': i,
+      });
+    }
+    return history;
+  }
+}
